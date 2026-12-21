@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Production Report</title>
+<meta name="theme-color" content="#1f3a68">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf4;--card:#fff;--ink:#14213d;--mute:#56627a;--line:#c9d1de;--denim:#1f3a68;--chalk:#ffd449;--bubble:#dcf6c8}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1726;--card:#19243a;--ink:#eef2fa;--mute:#a7b3cb;--line:#344361;--denim:#2b4c86;--bubble:#1e4d3a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1726;--card:#19243a;--ink:#eef2fa;--mute:#a7b3cb;--line:#344361;--denim:#2b4c86;--bubble:#1e4d3a}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:12px 12px 100px}
+header{background:var(--denim);color:#fff;border-radius:18px;padding:18px;border-bottom:5px dashed var(--chalk)}
+h1{margin:0;font-size:22px;font-weight:800}
+.total{display:block;font-size:44px;font-weight:800;color:var(--chalk);line-height:1.15;font-variant-numeric:tabular-nums}
+section{background:var(--card);border-radius:14px;padding:14px;margin-top:12px}
+h2{margin:0 0 10px;font-size:16px}
+.lines{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lines label{display:flex;align-items:center;gap:8px;font-weight:800}
+.lines span{width:28px;height:28px;flex:none;border-radius:50%;background:var(--denim);color:#fff;display:grid;place-items:center}
+.row{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:center;margin-top:8px}
+input{width:100%;min-width:0;font:600 16px Archivo,system-ui,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:10px;padding:10px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--chalk);outline-offset:2px}
+pre{margin:0;background:var(--bubble);border-radius:14px 2px 14px 14px;padding:14px;white-space:pre-wrap;font:14px/1.55 Archivo,system-ui,sans-serif}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar div{max-width:456px;margin:0 auto;display:grid;grid-template-columns:auto auto 1fr;gap:8px}
+.bar button,.bar a{font:600 15px Archivo,system-ui,sans-serif;border-radius:12px;padding:13px 14px;border:1.5px solid var(--line);background:transparent;color:var(--ink);text-align:center;text-decoration:none;cursor:pointer}
+.bar a{background:#128c4a;border-color:#128c4a;color:#fff}
+#status{margin:8px 0 0;text-align:center;color:var(--mute);min-height:22px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Production Report</h1><span class="total" id="total">0 pcs</span>Total line input balance</header>
+<section><h2>Line input balance (pcs)</h2><div class="lines" id="lines"></div></section>
+<section><h2>Numbering (pcs)</h2><div id="g0"></div></section>
+<section><h2>Big part (pcs)</h2><div id="g1"></div></section>
+<section><h2>Small part (pcs)</h2><div id="g2"></div></section>
+<section><h2>Image card</h2><img id="card" alt="Production report card" style="width:100%;border-radius:10px;display:block"><button type="button" id="share" style="width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:#128c4a;color:#fff;font:600 15px Archivo,sans-serif;cursor:pointer">Share image</button><p id="hint" role="status" style="margin:8px 0 0;color:var(--mute)">You can also press and hold the image to save or share it.</p></section>
+<section><h2>WhatsApp number (optional)</h2><input id="phone" type="tel" placeholder="8801XXXXXXXXX" aria-label="WhatsApp number"></section>
+<section><h2>Message preview</h2><pre id="preview"></pre></section>
+<p id="status" role="status"></p>
+</main>
+<nav class="bar"><div><button type="button" id="clear">Clear</button><button type="button" id="copy">Copy</button><a id="send" target="_blank" rel="noopener">Send on WhatsApp</a></div></nav>
+<script>
+const $=id=>document.getElementById(id);
+const letters="ABCDEFG".split("");
+const groups=[["Numbering",[["numPdc","Numbering Production",4950],["numBal","Number Balance",400]]],["Big part",[["bigPdc","Big part Bundling Production",4750],["bigBal","Big part Bundle Balance",600]]],["Small part",[["smallPdc","Small part Bundle Production",5020],["smallBal","Small part Bundle",300]]]];
+const start={lineA:1450,lineE:240};
+$("lines").innerHTML=letters.map(l=>`<label><span>${l}</span><input id="line${l}" type="number" inputmode="numeric" aria-label="Line ${l}"></label>`).join("");
+groups.forEach(([,list],n)=>{$("g"+n).innerHTML=list.map(([id,name,v])=>{start[id]=v;return `<label class="row">${name}<input id="${id}" type="number" inputmode="numeric"></label>`}).join("")});
+const inputs=[...document.querySelectorAll("input")];
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem("report"))}catch(e){}
+inputs.forEach(i=>i.value=(saved||start)[i.id]??"");
+let text="",armed=false;
+function build(){
+  let total=0;
+  const rows=letters.map(l=>{const v=$("line"+l).value;total+=Number(v)||0;return v===""?`▫️ Line ${l} :  -`:`▪️ Line ${l} :  *${v}* pcs`});
+  const f=([id,name])=>{const v=$(id).value;return `🔹 ${name} :  ${v===""?"-":"*"+v+"* pcs"}`};
+  const hr="━━━━━━━━━━━━━━",icons=["🔢","📦","🧩"];
+  text=["📋 *PRODUCTION REPORT*",hr,"🧵 *Line Input Balance*",...rows,hr,`✅ *Total = ${total} pcs*`,hr,...groups.flatMap(([title,list],n)=>[`${icons[n]} *${title}*`,...list.map(f),hr])].join("\n");
+  $("total").textContent=total+" pcs";
+  $("preview").innerHTML=text.replace(/\*([^*\n]+)\*/g,"<b>$1</b>");
+  const phone=$("phone").value.replace(/\D/g,"").replace(/^0(?=1\d{9}$)/,"880");
+  $("send").href=`https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  draw(total);
+}
+const cv=document.createElement("canvas");cv.width=1080;cv.height=1830;
+function draw(total){
+  const c=cv.getContext("2d");
+  const box=(x,y,w,h,r,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.fill()};
+  const t=(s,x,y,size,col="#14213d",al="left",max)=>{c.font=`800 ${size}px Archivo,sans-serif`;c.fillStyle=col;c.textAlign=al;c.fillText(s,x,y,max)};
+  box(0,0,1080,1830,0,"#eef1f7");box(0,0,1080,340,0,"#1f3a68");box(0,340,1080,12,0,"#ffd449");
+  t("PRODUCTION REPORT",60,95,50,"#fff");t(new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}),1020,95,34,"#c9d6f0","right");
+  t(total+" pcs",60,245,130,"#ffd449","left",960);t("Total line input balance",60,300,34,"#c9d6f0");
+  t("Line input balance",60,420,40);
+  const vals=letters.map(l=>Number($("line"+l).value)||0),top=Math.max(1,...vals);
+  letters.forEach((l,i)=>{const y=450+i*80,v=$("line"+l).value;
+    box(60,y,960,66,16,"#fff");box(72,y+9,48,48,24,"#1f3a68");t(l,96,y+44,30,"#fff","center");
+    box(145,y+23,600,20,10,"#e3e8f1");if(vals[i]>0)box(145,y+23,Math.max(20,600*vals[i]/top),20,10,"#128c4a");
+    t(v===""?"-":v+" pcs",996,y+45,34,"#14213d","right",235)});
+  groups.forEach(([title,list],n)=>{const y=1070+n*260;t(title,60,y,40);list.forEach(([id],i)=>{const x=60+i*490,v=$(id).value,col=i?"#c2410c":"#1f3a68";
+    box(x,y+22,470,190,22,"#fff");t(i?"Balance":"Production",x+28,y+80,32,"#56627a");t(v===""?"-":v+" pcs",x+28,y+170,68,col,"left",414)})});
+  $("card").src=cv.toDataURL("image/png");
+}
+$("share").onclick=()=>{
+  const bytes=Uint8Array.from(atob($("card").src.split(",")[1]),x=>x.charCodeAt(0));
+  const files=[new File([bytes],"production-report.png",{type:"image/png"})];
+  const fail=()=>$("hint").textContent="Sharing is not available here. Press and hold the image to save it, then send it on WhatsApp.";
+  if(navigator.canShare&&navigator.canShare({files}))navigator.share({files}).catch(e=>{if(e.name!=="AbortError")fail()});else fail();
+};
+function save(){try{localStorage.setItem("report",JSON.stringify(Object.fromEntries(inputs.map(i=>[i.id,i.value]))))}catch(e){}}
+inputs.forEach(i=>i.addEventListener("input",()=>{build();save()}));
+$("copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(text);$("status").textContent="Copied"}
+  catch(e){getSelection().selectAllChildren($("preview"));$("status").textContent="Press and hold the message to copy it"}
+};
+$("clear").onclick=()=>{
+  if(!armed){armed=true;$("clear").textContent="Sure?";setTimeout(()=>{armed=false;$("clear").textContent="Clear"},3000);return}
+  armed=false;$("clear").textContent="Clear";
+  inputs.filter(i=>i.id!=="phone").forEach(i=>i.value="");build();save();
+};
+build();
+document.fonts&&document.fonts.load("800 40px Archivo").then(build,()=>{});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)build()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>

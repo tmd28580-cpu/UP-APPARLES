@@ -1,0 +1,148 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Create Android project
+        run: |
+          M=android/app/src/main
+          mkdir -p $M/java/com/report/production $M/assets $M/res/mipmap-xxxhdpi
+          cp index.html $M/assets/index.html
+          cp icon-512.png $M/res/mipmap-xxxhdpi/ic_launcher.png
+
+          cat >> $M/assets/index.html <<'EOF'
+          <script>
+          document.getElementById("share").onclick=function(){App.share(document.getElementById("card").src.split(",")[1])};
+          document.getElementById("copy").onclick=function(){App.copy(text);document.getElementById("status").textContent="Copied"};
+          </script>
+          EOF
+
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+
+          cat > android/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+              namespace 'com.report.production'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.report.production'
+                  minSdk 29
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > $M/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application android:label="Production Report" android:icon="@mipmap/ic_launcher"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > $M/java/com/report/production/MainActivity.java <<'EOF'
+          package com.report.production;
+
+          import android.app.Activity;
+          import android.content.*;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.webkit.*;
+          import android.widget.Toast;
+          import java.io.OutputStream;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.addJavascriptInterface(this, "App");
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                          if ("file".equals(r.getUrl().getScheme())) return false;
+                          try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
+                          catch (Exception e) { toast("WhatsApp open hoyni"); }
+                          return true;
+                      }
+                  });
+                  setContentView(web);
+                  web.loadUrl("file:///android_asset/index.html");
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  web.evaluateJavascript("typeof build==='function'&&build()", null);
+              }
+
+              private void toast(String s) {
+                  Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+              }
+
+              @JavascriptInterface
+              public void copy(String s) {
+                  ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                      .setPrimaryClip(ClipData.newPlainText("report", s));
+              }
+
+              @JavascriptInterface
+              public void share(String data) {
+                  try {
+                      ContentValues v = new ContentValues();
+                      v.put(MediaStore.Images.Media.DISPLAY_NAME, "report-" + System.currentTimeMillis() + ".png");
+                      v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                      v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ProductionReport");
+                      Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                      try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                          out.write(Base64.decode(data, Base64.DEFAULT));
+                      }
+                      Intent i = new Intent(Intent.ACTION_SEND);
+                      i.setType("image/png");
+                      i.putExtra(Intent.EXTRA_STREAM, uri);
+                      i.setClipData(ClipData.newRawUri("report", uri));
+                      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      startActivity(Intent.createChooser(i, "Share report"));
+                  } catch (Exception e) {
+                      runOnUiThread(() -> toast("Image share hoyni"));
+                  }
+              }
+          }
+          EOF
+      - name: Build
+        run: gradle -p android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProductionReport-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
